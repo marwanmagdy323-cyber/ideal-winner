@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FinLedger AP">
+<title>FinLedger AP — نظام إدارة حسابات الموردين</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --primary: #0f172a;
+    --primary-light: #1e293b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  .hidden { display: none !important; }
+
+  /* Login Screen */
+  #loginScreen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    padding: 20px;
+  }
+  .login-card {
+    background: #fff;
+    width: 100%;
+    max-width: 430px;
+    border-radius: 20px;
+    padding: 32px;
+    box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4);
+  }
+  .login-logo {
+    width: 60px; height: 60px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; font-weight: 800; margin: 0 auto 14px;
+  }
+  .login-card h1 { text-align: center; font-size: 22px; font-weight: 800; color: var(--primary); }
+  .login-card p.sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #334155; }
+  .form-control {
+    width: 100%; padding: 11px 14px; border: 1.5px solid var(--border);
+    border-radius: 10px; font-size: 14px; outline: none; transition: 0.2s;
+  }
+  .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 18px; border-radius: 10px; border: none; font-size: 14px;
+    font-weight: 700; cursor: pointer; transition: 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; width: 100%; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-outline { background: #fff; border: 1.5px solid var(--border); color: var(--text); }
+  .btn-outline:hover { background: #f8fafc; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+  .demo-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .error-box {
+    background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
+    padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; text-align: center;
+  }
+
+  /* App Layout */
+  .topbar {
+    background: var(--primary); color: #fff; padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 40; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+  .brand-badge { background: var(--accent); padding: 4px 10px; border-radius: 8px; font-size: 13px; }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .role-pill { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .role-editor { background: rgba(22,163,74,0.2); color: #86efac; border: 1px solid rgba(134,239,172,0.4); }
+  .role-viewer { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(252,211,77,0.4); }
+
+  .readonly-banner {
+    background: #fef3c7; color: #92400e; padding: 8px 20px; text-align: center;
+    font-size: 13px; font-weight: 700; border-bottom: 1px solid #fde68a;
+  }
+
+  .nav-tabs {
+    background: #fff; border-bottom: 1px solid var(--border);
+    padding: 0 24px; display: flex; gap: 6px; overflow-x: auto;
+  }
+  .nav-tab {
+    padding: 14px 18px; border: none; background: none; font-size: 14px;
+    font-weight: 700; color: var(--muted); cursor: pointer;
+    border-bottom: 3px solid transparent; white-space: nowrap;
+  }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .container { max-width: 1360px; margin: 0 auto; padding: 22px 20px 85px; }
+
+  /* KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 22px; }
+  .kpi-card {
+    background: var(--card); border-radius: 16px; padding: 18px 20px;
+    border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .kpi-title { font-size: 13px; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+  .kpi-value { font-size: 22px; font-weight: 800; color: var(--primary); direction: ltr; text-align: right; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Cards & Charts */
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 22px; }
+  .card {
+    background: var(--card); border-radius: 16px; padding: 20px;
+    border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    overflow: hidden;
+  }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 10px; flex-wrap: wrap; }
+  .card-title { font-size: 16px; font-weight: 800; color: var(--primary); }
+
+  /* Bar Chart SVG/HTML */
+  .bar-row { margin-bottom: 12px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px; gap: 8px; }
+  .bar-label span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { background: #e2e8f0; height: 10px; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #3b82f6); transition: width 0.4s ease; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { background: #f8fafc; font-weight: 800; color: #334155; white-space: nowrap; }
+  tr:hover td { background: #f8fafc; }
+  .num { direction: ltr; text-align: right; font-weight: 700; white-space: nowrap; }
+  .badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; white-space: nowrap; }
+  .badge-danger { background: #fee2e2; color: #b91c1c; }
+  .badge-success { background: #dcfce7; color: #15803d; }
+  .badge-warning { background: #fef3c7; color: #b45309; }
+  .badge-neutral { background: #f1f5f9; color: #475569; }
+
+  /* Toolbar & Filters */
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .toolbar .form-control { max-width: 280px; }
+
+  /* Dropzone */
+  .dropzone {
+    border: 2px dashed #93c5fd; background: #eff6ff; border-radius: 14px;
+    padding: 20px; text-align: center; cursor: pointer; transition: 0.2s; margin-bottom: 16px;
+  }
+  .dropzone:hover { background: #dbeafe; border-color: #2563eb; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+    display: flex; align-items: center; justify-content: center; z-index: 60; padding: 16px;
+  }
+  .modal {
+    background: #fff; border-radius: 18px; width: 100%; max-width: 560px;
+    max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .close-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--muted); }
+
+  /* Mobile Bottom Nav */
+  .mobile-nav {
+    display: none; position: fixed; bottom: 0; inset-inline: 0;
+    background: #fff; border-top: 1px solid var(--border); z-index: 50;
+    justify-content: space-around; padding: 6px 4px;
+  }
+  .mobile-nav button {
+    background: none; border: none; font-size: 11px; font-weight: 700;
+    color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+  }
+  .mobile-nav button.active { color: var(--accent); }
+
+  .toast {
+    position: fixed; bottom: 75px; left: 20px; background: #0f172a; color: #fff;
+    padding: 12px 18px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 80;
+  }
+
+  @media (max-width: 768px) {
+    .nav-tabs { display: none; }
+    .mobile-nav { display: flex; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN / LOCK SCREEN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">AP</div>
+    <h1>FinLedger AP</h1>
+    <p class="sub">نظام إدارة حسابات الموردين والفواتير المفتوحة (Vendor Bill)</p>
+
+    <div id="lockNotice" class="error-box hidden">
+      النظام مقفل حالياً — الدخول متاح لحساب المحرر المعتمد فقط.
+    </div>
+    <div id="loginError" class="error-box hidden"></div>
+
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label>اسم المستخدم أو البريد الإلكتروني</label>
+        <input type="text" id="loginUser" class="form-control" value="Marwan" placeholder="Marwan" autocomplete="username" required>
+      </div>
+      <div class="form-group">
+        <label>كلمة المرور</label>
+        <input type="password" id="loginPass" class="form-control" value="Marwan@2026" placeholder="Marwan@2026" autocomplete="current-password" required>
+      </div>
+      <button type="submit" id="loginSubmitBtn" class="btn btn-primary">تسجيل الدخول</button>
+    </form>
+
+    <div class="demo-btns" id="viewerDemoBox">
+      <button type="button" id="quickEditorBtn" class="btn btn-outline btn-sm" onclick="quickEditorLogin()">دخول المحرر (Marwan)</button>
+      <button type="button" id="quickViewerBtn" class="btn btn-outline btn-sm" onclick="quickViewerLogin()">دخول مشاهدة فقط</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appShell" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">AP</span>
+      <span>حسابات الموردين</span>
+    </div>
+    <div class="topbar-actions">
+      <span id="roleBadge" class="role-pill role-editor">محرر معتمد: Marwan</span>
+      <button class="btn btn-outline btn-sm" onclick="openInstallModal()">📲 تثبيت التطبيق</button>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 تصدير CSV</button>
+      <button class="btn btn-danger btn-sm" onclick="logout()">خروج</button>
+    </div>
+  </header>
+
+  <div id="readonlyBanner" class="readonly-banner hidden">
+    وضع المشاهدة فقط (Read-Only): يمكنك استعراض الأرصدة والفواتير والتقارير فقط، التعديل مقتصر على حساب Marwan.
+  </div>
+
+  <nav class="nav-tabs" id="desktopTabs">
+    <button class="nav-tab active" data-tab="dashboard" onclick="switchTab('dashboard')">لوحة القيادة والتحليل</button>
+    <button class="nav-tab" data-tab="vendors" onclick="switchTab('vendors')">دليل وأرصدة الموردين</button>
+    <button class="nav-tab" data-tab="bills" onclick="switchTab('bills')">الفواتير المفتوحة واستيراد الشيت</button>
+    <button class="nav-tab" data-tab="payments" onclick="switchTab('payments')">حركة الخزينة والسداد</button>
+    <button class="nav-tab" data-tab="security" onclick="switchTab('security')">إدارة الصلاحيات والقفل</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-title">إجمالي فواتير الموردين (Vendor Bill)</div>
+          <div class="kpi-value" id="kpiTotalBills">258,650,928.70 ج.م</div>
+          <div class="kpi-sub">مطابق لإجمالي شيت intro</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">إجمالي المدفوعات (Payment in)</div>
+          <div class="kpi-value" id="kpiTotalPaid">256,994,284.75 ج.م</div>
+          <div class="kpi-sub">تحويلات بنكية، شيكات، ونقدي</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">صافي رصيد الموردين (Net Balance)</div>
+          <div class="kpi-value" id="kpiNetBalance" style="color:#2563eb;">1,656,643.95 ج.م</div>
+          <div class="kpi-sub">الفرق الصافي بين المستحقات والمقدمات</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">مستحقات علينا / أرصدة لنا</div>
+          <div class="kpi-value" id="kpiDueSplit" style="font-size:16px;">علينا: 2,588,407.25 | لنا: -931,763.30</div>
+          <div class="kpi-sub">تفصيل شيت Due</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">أكبر الموردين المستحق لهم أرصدة (Top Creditors)</span>
+            <span class="badge badge-danger" id="creditorsCountBadge">أعلى الموردين</span>
+          </div>
+          <div id="topCreditorsChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">تحليل أعمار الديون (Aging Analysis)</span>
+            <span class="badge badge-warning">توزيع المستحقات</span>
+          </div>
+          <div id="agingChartContainer"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">تنبيهات الاستحقاق والأرصدة ذات الأولوية (Due Schedule)</span>
+          <button class="btn btn-success btn-sm editor-only" onclick="openPaymentModal()">+ تسجيل سند صرف / سداد</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>المورد</th>
+                <th>المبلغ المستحق</th>
+                <th>تاريخ الاستحقاق</th>
+                <th>ملاحظات</th>
+                <th class="editor-only">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VENDORS -->
+    <section id="tab-vendors" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">دليل وأرصدة الموردين (شيت intro & Due)</span>
+          <button class="btn btn-primary btn-sm editor-only" style="width:auto;" onclick="openVendorModal()">+ إضافة مورد جديد</button>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="vendorSearch" class="form-control" placeholder="ابحث باسم المورد..." oninput="renderVendorsTable()">
+          <select id="vendorFilter" class="form-control" onchange="renderVendorsTable()">
+            <option value="all">كل الموردين</option>
+            <option value="owe">مستحق لهم (رصيد موجب)</option>
+            <option value="credit">رصيد دائن لنا / مقدمات (سالب)</option>
+            <option value="zero">رصيد صفري</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>اسم المورد</th>
+                <th>إجمالي المدفوعات</th>
+                <th>إجمالي الفواتير</th>
+                <th>صافي الرصيد</th>
+                <th>تاريخ الاستحقاق</th>
+                <th>ملاحظات</th>
+                <th>كشف حساب</th>
+              </tr>
+            </thead>
+            <tbody id="vendorsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: OPEN BILLS & IMPORT -->
+    <section id="tab-bills" class="hidden">
+      <div id="salesMifDynamicAlert" class="error-box" style="text-align:right; background:#fffbeb; border-color:#fcd34d; color:#92400e;">
+        <strong>تنبيه حالة المورد (سيلس ميف تير بلس للاجهزه الكمبيوتر ومستلزمات):</strong>
+        هذا المورد بدون استحقاق مجدول حالياً ضمن جدول الاستحقاقات المعتمدة، وتظهر فاتورته المفتوحة <b>BILL/2025/12/0012</b> بقيمة <b>258,600.00 ج.م</b> بحالة <b>Not Paid</b>.
+      </div>
+
+      <div class="card editor-only" style="margin-bottom:18px;">
+        <div class="card-header">
+          <span class="card-title">استيراد فواتير من شيت Excel / CSV / JSON</span>
+          <button class="btn btn-outline btn-sm" onclick="downloadTemplateCSV()">تحميل قالب CSV جاهز</button>
+        </div>
+        <div class="dropzone" onclick="document.getElementById('sheetFileInput').click()">
+          <div style="font-size:24px; margin-bottom:6px;">📂</div>
+          <div style="font-weight:800; color:#1e3a8a;">اضغط هنا لاختيار ملف Excel (.xlsx, .xls) أو CSV أو TSV أو JSON</div>
+          <div style="font-size:12px; color:#64748b; margin-top:4px;">يدعم أعمدة شيت ODOO و Vendor Bill تلقائياً ويحدث أرصدة الموردين</div>
+          <input type="file" id="sheetFileInput" class="hidden" accept=".xlsx,.xls,.csv,.tsv,.txt,.json" onchange="handleSheetUpload(event)">
+        </div>
+        <div id="importPreviewBox" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong id="importSummaryText"></strong>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-success btn-sm" onclick="confirmImportBills()">اعتماد وترحيل الفواتير</button>
+              <button class="btn btn-outline btn-sm" onclick="cancelImport()">إلغاء</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:220px;">
+            <table>
+              <thead>
+                <tr><th>رقم الفاتورة</th><th>المورد</th><th>أمر الشراء</th><th>الإجمالي</th><th>الاستحقاق</th><th>الحالة</th></tr>
+              </thead>
+              <tbody id="importPreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">الفواتير المفتوحة والمسجلة (ODOO & Cash Flow)</span>
+          <button class="btn btn-primary btn-sm editor-only" style="width:auto;" onclick="openBillModal()">+ تسجيل فاتورة يدوياً</button>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="billSearch" class="form-control" placeholder="ابحث برقم الفاتورة أو المورد أو PO..." oninput="renderBillsTable()">
+          <select id="billStatusFilter" class="form-control" onchange="renderBillsTable()">
+            <option value="all">كل الحالات</option>
+            <option value="Not Paid">غير مسددة (Not Paid)</option>
+            <option value="Partially Paid">مسددة جزئياً (Partially Paid)</option>
+            <option value="Paid">مسددة بالكامل (Paid)</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>رقم الفاتورة</th>
+                <th>PO</th>
+                <th>المورد</th>
+                <th>تاريخ الفاتورة</th>
+                <th>الإجمالي</th>
+                <th>المسدد</th>
+                <th>المتبقي</th>
+                <th>تاريخ الاستحقاق</th>
+                <th>الحالة</th>
+                <th class="editor-only">سداد</th>
+              </tr>
+            </thead>
+            <tbody id="billsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PAYMENTS & CHEQUES -->
+    <section id="tab-payments" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">سجل المدفوعات والشيكات والحركات المالية</span>
+          <button class="btn btn-success btn-sm editor-only" onclick="openPaymentModal()">+ إضافة حركة سداد / شيك</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>نوع الحركة</th>
+                <th>المرجع / رقم الشيك</th>
+                <th>المورد</th>
+                <th>المبلغ</th>
+                <th>حالة الشيك / البيان</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SECURITY & PERMISSIONS -->
+    <section id="tab-security" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">إعدادات حساب المحرر الوحيد</span>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+            هذا الحساب هو الوحيد المخوّل بإجراء التعديلات وإضافة الفواتير والسداد.
+          </p>
+          <div class="form-group">
+            <label>اسم المستخدم المعتمد</label>
+            <input type="text" id="secUsername" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>البريد الإلكتروني البديل</label>
+            <input type="email" id="secEmail" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>كلمة المرور</label>
+            <input type="text" id="secPassword" class="form-control">
+          </div>
+          <button class="btn btn-primary editor-only" onclick="saveSecuritySettings()">حفظ بيانات الدخول</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">قفل النظام ومنع دخول المشاهدين</span>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
+            عند تفعيل القفل، يتم إخفاء زر الدخول للمشاهدة ومنع أي شخص آخر من فتح التطبيق بدون كلمة مرور <strong>Marwan</strong>.
+          </p>
+          <label style="display:flex; align-items:center; gap:10px; font-weight:700; margin-bottom:18px; cursor:pointer;">
+            <input type="checkbox" id="lockdownToggle" onchange="toggleLockdown(this.checked)" style="width:18px; height:18px;">
+            <span>تفعيل وضع القفل الصارم (منع دخول الآخرين)</span>
+          </label>
+          <button class="btn btn-outline" onclick="resetAllData()">إعادة ضبط البيانات الأصلية للشيت</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="mobile-nav" id="mobileTabs">
+    <button class="active" data-tab="dashboard" onclick="switchTab('dashboard')"><span>📊</span><span>الرئيسية</span></button>
+    <button data-tab="vendors" onclick="switchTab('vendors')"><span>🏢</span><span>الموردين</span></button>
+    <button data-tab="bills" onclick="switchTab('bills')"><span>📄</span><span>الفواتير</span></button>
+    <button data-tab="payments" onclick="switchTab('payments')"><span>💳</span><span>السداد</span></button>
+    <button data-tab="security" onclick="switchTab('security')"><span>🔒</span><span>الصلاحيات</span></button>
+  </nav>
+</div>
+
+<!-- MODALS -->
+<div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<div id="toastBox" class="toast hidden"></div>
+
+<script>
+const STORAGE_KEY = 'finledger_ap_v5';
+
+const DEFAULT_AUTH = {
+  username: 'Marwan',
+  email: 'admin@vendorap.local',
+  password: 'Marwan@2026',
+  lockdown: true
+};
+
+const INITIAL_VENDORS = [
+  { name: 'شركه ام ام جروب للصناعه والتجاره العالميه سامسونج', paid: 12450000.00, bill: 13340241.72, balance: 890241.72, dueDate: '2026-11-28', note: 'استحقاق رئيسي' },
+  { name: 'سامح فتحي وشركاؤه وايت فوكس', paid: 250000.00, bill: 1089855.27, balance: 839855.27, dueDate: '2026-11-26', note: 'BILL/2026/11/0017' },
+  { name: 'بلغز وجو للتجاره', paid: 70000.00, bill: 322148.77, balance: 252148.77, dueDate: '2026-12-01', note: 'BILL/2026/12/0002' },
+  { name: 'محمد عبدالرؤوف عبدالله ابراهيم المتحده لتوزيع اجهزه المحمول', paid: 950000.00, bill: 1133195.80, balance: 183195.80, dueDate: '2026-12-11', note: '' },
+  { name: 'قنوات للتجاره والتوزيع', paid: 3200000.00, bill: 3381514.98, balance: 181514.98, dueDate: '2026-11-22', note: 'دفعتان (145,064.99 + 36,449.99)' },
+  { name: 'اورينت للتامين مصر', paid: 369001.50, bill: 492002.00, balance: 123000.50, dueDate: '2027-01-15', note: 'تامين' },
+  { name: 'الصافي - مي ريتيل', paid: 161123715.08, bill: 161227628.90, balance: 103913.82, dueDate: '2026-12-31', note: 'رصيد' },
+  { name: 'بيم للتوريدات', paid: 34962.71, bill: 48849.21, balance: 13886.50, dueDate: '2026-09-30', note: '' },
+  { name: 'احمد اسامة محمد الجندى وشريكة-الاحمدين للتجارة', paid: 521861.35, bill: 522510.88, balance: 649.53, dueDate: '2026-09-15', note: '2%' },
+  { name: 'اتصال للإستيراد والتصدير', paid: 20410109.09, bill: 20410109.45, balance: 0.36, dueDate: '', note: 'فروق تقريب' },
+  { name: 'سيلس ميف تير بلس للاجهزه الكمبيوتر ومستلزمات', paid: 78500.00, bill: 337100.00, balance: 0.00, dueDate: '', note: 'بدون استحقاق مجدول في شيت Due' },
+  { name: 'الصافي - للتوزيع', paid: 55017013.10, bill: 54538817.68, balance: -478195.42, dueDate: '', note: 'رصيد دائن لنا / شيكات تمويل' },
+  { name: 'اليكترولكس مصر للاجهزه المنزليه', paid: 1627616.50, bill: 1329137.09, balance: -298479.41, dueDate: '', note: 'موبيل - رصيد لنا' },
+  { name: 'ميديا اليكتريك مصر', paid: 114959.49, bill: 0.00, balance: -114959.49, dueDate: '', note: 'دفعة مقدمة' },
+  { name: 'المجموعه الهندسيه لتجميع وتصنيع الاجهزه الكهربائيه نافع جروب', paid: 16931.74, bill: 0.00, balance: -16931.74, dueDate: '', note: 'رصيد لنا' },
+  { name: 'EL ABD Electrical Appliance Company', paid: 7637.02, bill: 0.00, balance: -7637.02, dueDate: '', note: 'رصيد لنا' },
+  { name: 'UNION GROUP COMPANY FOR TRADING (S.A.E) HA', paid: 6986.56, bill: 0.00, balance: -6986.56, dueDate: '', note: 'رصيد لنا' },
+  { name: 'ابراهيم عبدالنبى عباس علام مكتب الحمد للاستيراد والتصدير', paid: 3023.24, bill: 0.00, balance: -3023.24, dueDate: '', note: 'رصيد لنا' },
+  { name: 'الشركة العالمية للتبريد 1', paid: 140927.86, bill: 138483.25, balance: -2444.61, dueDate: '', note: 'رصيد لنا' },
+  { name: 'جى اى تى للتجارة والتوزيع', paid: 394028.00, bill: 392999.06, balance: -1028.94, dueDate: '', note: 'رصيد لنا' },
+  { name: 'Fresh Electric Ventilation', paid: 90324.93, bill: 89407.93, balance: -917.00, dueDate: '', note: 'رصيد لنا' },
+  { name: 'الهندسه الالكترونيه والكهربائيه ثرى اى', paid: 429330.79, bill: 428607.11, balance: -723.68, dueDate: '', note: 'رصيد لنا' },
+  { name: '22030شركة صادكو للتجارة والتوكيلات', paid: 130359.58, bill: 130123.17, balance: -236.41, dueDate: '', note: 'رصيد لنا' },
+  { name: 'بلومز انترناشيونال', paid: 664121.00, bill: 664023.78, balance: -97.22, dueDate: '', note: 'موبيل - رصيد لنا' },
+  { name: 'Fresh Electric SDA', paid: 83.84, bill: 0.00, balance: -83.84, dueDate: '', note: 'رصيد لنا' },
+  { name: 'جلوتيتش لتجاره', paid: 60763.50, bill: 60744.79, balance: -18.71, dueDate: '', note: 'رصيد لنا' },
+  { name: 'I B S Egypt', paid: 2487149.99, bill: 2487149.99, balance: 0.00, dueDate: '', note: 'مسدد بالكامل' },
+  { name: 'i2-اتصالات الدولية مصر', paid: 1115884.00, bill: 1115884.00, balance: 0.00, dueDate: '', note: 'مسدد بالكامل' },
+  { name: 'KG TECH', paid: 1728640.03, bill: 1728640.03, balance: 0.00, dueDate: '', note: 'مسدد بالكامل' },
+  { name: 'Mazaya for Electronic trading', paid: 906284.76, bill: 906284.76, balance: 0.00, dueDate: '', note: 'مسدد بالكامل' },
+  { name: 'UNION GROUP - Mobile', paid: 55610.00, bill: 55610.00, balance: 0.00, dueDate: '', note: 'مسدد بالكامل' },
+  { name: 'المتاجرون العرب', paid: 4428938.26, bill: 4428938.26, balance: 0.00, dueDate: '', note: 'مسدد بالكامل' },
+  { name: 'النصر للاستثمار و التنمية الزراعية', paid: 3564400.08, bill: 3564400.08, balance: 0.00, dueDate: '', note: 'مسدد بالكامل' }
+];
+
+const INITIAL_BILLS = [
+  { number: 'BILL/2026/11/0017', po: 'P00383', vendor: 'سامح فتحي وشركاؤه وايت فوكس', date: '2026-11-24', total: 1089855.27, paid: 250000.00, dueDate: '2026-11-26', status: 'Partially Paid' },
+  { number: 'BILL/2026/12/0002', po: 'P00384', vendor: 'بلغز وجو للتجاره', date: '2026-12-01', total: 322148.77, paid: 70000.00, dueDate: '2026-12-01', status: 'Partially Paid' },
+  { number: 'BILL/2025/12/0012', po: 'P00028 T', vendor: 'سيلس ميف تير بلس للاجهزه الكمبيوتر ومستلزمات', date: '2025-12-09', total: 258600.00, paid: 0.00, dueDate: '', status: 'Not Paid' },
+  { number: 'BILL/2025/12/0011', po: 'P00018 T', vendor: 'كيه ام جى للصناعات الهندسية', date: '2025-12-08', total: 133200.00, paid: 0.00, dueDate: '2025-12-23', status: 'Not Paid' },
+  { number: 'BILL/2025/12/0001', po: 'P00003 T', vendor: 'مدحت محمد فاروق توفيق القبانى السندباد', date: '2025-12-01', total: 99058.00, paid: 0.00, dueDate: '2025-12-01', status: 'Not Paid' },
+  { number: 'BILL/2025/12/0002', po: 'P00004 T', vendor: 'هشام عبد الرحمن عبدالله الجوهره لتجارة الاجهزه المنزلية', date: '2025-12-01', total: 75789.30, paid: 35000.00, dueDate: '2025-12-04', status: 'Partially Paid' },
+  { number: 'BILL/2025/12/0013', po: 'P00025 T', vendor: 'i2-اتصالات الدولية مصر', date: '2025-12-09', total: 58403.15, paid: 0.00, dueDate: '2025-12-30', status: 'Not Paid' },
+  { number: 'BILL/2025/12/0015', po: 'P00031 T', vendor: 'سيلس ميف تير بلس للاجهزه الكمبيوتر ومستلزمات', date: '2025-12-10', total: 78500.00, paid: 78500.00, dueDate: '2025-12-11', status: 'Paid' }
+];
+
+const INITIAL_PAYMENTS = [
+  { date: '2025-12-01', type: 'Cash', ref: '7932', vendor: 'صموئيل لويس كامل بساده السويسي', amount: 148685.00, status: 'تم الصرف' },
+  { date: '2025-11-30', type: 'Cash', ref: '7915', vendor: 'مدحت محمد فاروق توفيق القبانى السندباد', amount: 99058.00, status: 'تم الصرف' },
+  { date: '2025-11-30', type: 'incentive', ref: 'S55604', vendor: 'محمد احمد احمد البكري ميدو المنصوري', amount: 6884.00, status: 'حافز مبيعات' },
+  { date: '2025-10-28', type: 'Cheques', ref: '545813546', vendor: 'الصافي - للتوزيع', amount: 3108256.00, status: 'OUT - تمويل' },
+  { date: '2025-07-03', type: 'Cheques', ref: '545813432', vendor: 'الصافي - للتوزيع', amount: 4658306.00, status: 'OUT - تمويل' },
+  { date: '2025-03-18', type: 'Cheques', ref: '534414594', vendor: 'الصافي - للتوزيع', amount: 5379968.00, status: 'OUT - تمويل' }
+];
+
+let state = {
+  auth: { ...DEFAULT_AUTH },
+  vendors: JSON.parse(JSON.stringify(INITIAL_VENDORS)),
+  bills: JSON.parse(JSON.stringify(INITIAL_BILLS)),
+  payments: JSON.parse(JSON.stringify(INITIAL_PAYMENTS)),
+  role: null,
+  pendingImport: []
+};
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.auth) {
+        state.auth = {
+          ...DEFAULT_AUTH,
+          ...parsed.auth,
+          username: parsed.auth.username || DEFAULT_AUTH.username,
+          password: parsed.auth.password || DEFAULT_AUTH.password
+        };
+      }
+      if (Array.isArray(parsed.vendors)) state.vendors = parsed.vendors;
+      if (Array.isArray(parsed.bills)) state.bills = parsed.bills;
+      if (Array.isArray(parsed.payments)) state.payments = parsed.payments;
+    }
+  } catch (e) {}
+  const userInput = document.getElementById('loginUser');
+  const passInput = document.getElementById('loginPass');
+  if (userInput && !userInput.value) userInput.value = state.auth.username;
+  if (passInput && !passInput.value) passInput.value = state.auth.password;
+  updateLockUI();
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      auth: state.auth,
+      vendors: state.vendors,
+      bills: state.bills,
+      payments: state.payments
+    }));
+  } catch (e) {}
+}
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function formatMoney(n) {
+  const val = round2(n);
+  return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ج.م';
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toastBox');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+function updateLockUI() {
+  const lockNotice = document.getElementById('lockNotice');
+  const demoBox = document.getElementById('viewerDemoBox');
+  if (state.auth.lockdown) {
+    lockNotice.classList.remove('hidden');
+    demoBox.innerHTML = `<button type="button" id="quickEditorBtn" class="btn btn-outline btn-sm" style="grid-column:span 2;" onclick="quickEditorLogin()">دخول سريع بحساب المحرر (${state.auth.username})</button>`;
+  } else {
+    lockNotice.classList.add('hidden');
+    demoBox.innerHTML = `
+      <button type="button" id="quickEditorBtn" class="btn btn-outline btn-sm" onclick="quickEditorLogin()">دخول المحرر (${state.auth.username})</button>
+      <button type="button" id="quickViewerBtn" class="btn btn-outline btn-sm" onclick="quickViewerLogin()">دخول مشاهدة فقط</button>
+    `;
+  }
+}
+
+function handleLogin(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  const userEl = document.getElementById('loginUser');
+  const passEl = document.getElementById('loginPass');
+  const err = document.getElementById('loginError');
+
+  const u = (userEl ? userEl.value : '').trim();
+  const p = passEl ? passEl.value : '';
+
+  const validUser = (state.auth.username || DEFAULT_AUTH.username).toLowerCase();
+  const validEmail = (state.auth.email || DEFAULT_AUTH.email).toLowerCase();
+  const validPass = state.auth.password || DEFAULT_AUTH.password;
+
+  const isEditorUser = (u.toLowerCase() === validUser || (validEmail && u.toLowerCase() === validEmail));
+  if (isEditorUser && p === validPass) {
+    err.classList.add('hidden');
+    enterApp('editor');
+    return;
+  }
+
+  if (!state.auth.lockdown && u.toLowerCase() === 'viewer') {
+    err.classList.add('hidden');
+    enterApp('viewer');
+    return;
+  }
+
+  err.textContent = state.auth.lockdown
+    ? 'بيانات الدخول غير صحيحة. تأكد من اسم المستخدم Marwan وكلمة المرور Marwan@2026.'
+    : 'بيانات الدخول غير صحيحة. استخدم حساب المحرر أو ادخل بوضع المشاهدة.';
+  err.classList.remove('hidden');
+}
+
+function quickEditorLogin() {
+  const activeUser = state.auth.username || DEFAULT_AUTH.username;
+  const activePass = state.auth.password || DEFAULT_AUTH.password;
+  const userEl = document.getElementById('loginUser');
+  const passEl = document.getElementById('loginPass');
+  const err = document.getElementById('loginError');
+  if (userEl) userEl.value = activeUser;
+  if (passEl) passEl.value = activePass;
+  if (err) err.classList.add('hidden');
+  enterApp('editor');
+}
+
+function quickViewerLogin() {
+  if (state.auth.lockdown) {
+    showToast('النظام مقفل حالياً على حساب المحرر فقط');
+    return;
+  }
+  const err = document.getElementById('loginError');
+  if (err) err.classList.add('hidden');
+  enterApp('viewer');
+}
+
+function enterApp(role) {
+  state.role = role;
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appShell').classList.remove('hidden');
+
+  const isEditor = role === 'editor';
+  const badge = document.getElementById('roleBadge');
+  badge.textContent = isEditor ? `محرر معتمد: ${state.auth.username}` : 'مشاهد فقط (Read-Only)';
+  badge.className = 'role-pill ' + (isEditor ? 'role-editor' : 'role-viewer');
+
+  document.getElementById('readonlyBanner').classList.toggle('hidden', isEditor);
+  document.querySelectorAll('.editor-only').forEach(el => {
+    el.classList.toggle('hidden', !isEditor);
+  });
+
+  document.getElementById('secUsername').value = state.auth.username;
+  document.getElementById('secEmail').value = state.auth.email;
+  document.getElementById('secPassword').value = state.auth.password;
+  document.getElementById('lockdownToggle').checked = !!state.auth.lockdown;
+
+  renderAll();
+}
+
+function logout() {
+  state.role = null;
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+  updateLockUI();
+}
+
+function switchTab(tabId) {
+  ['dashboard', 'vendors', 'bills', 'payments', 'security'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabId);
+  });
+  document.querySelectorAll('#desktopTabs .nav-tab, #mobileTabs button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabId);
+  });
+  if (tabId === 'dashboard') renderCharts();
+}
+
+function renderAll() {
+  updateKPIs();
+  renderCharts();
+  renderAlertsTable();
+  renderVendorsTable();
+  renderBillsTable();
+  renderPaymentsTable();
+  updateSalesMifBanner();
+}
+
+function updateKPIs() {
+  const baseBills = 258650928.70;
+  const basePaid = 256994284.75;
+  const initNet = INITIAL_VENDORS.reduce((s, v) => s + v.balance, 0);
+  const currNet = state.vendors.reduce((s, v) => s + v.balance, 0);
+  const delta = round2(currNet - initNet);
+
+  const oweSum = round2(state.vendors.filter(v => v.balance > 0.01).reduce((s, v) => s + v.balance, 0));
+  const creditSum = round2(state.vendors.filter(v => v.balance < -0.01).reduce((s, v) => s + v.balance, 0));
+  const net = round2(oweSum + creditSum);
+
+  document.getElementById('kpiTotalBills').textContent = formatMoney(baseBills + Math.max(0, delta));
+  document.getElementById('kpiTotalPaid').textContent = formatMoney(basePaid + Math.max(0, -delta));
+  document.getElementById('kpiNetBalance').textContent = formatMoney(net);
+  document.getElementById('kpiDueSplit').textContent = `علينا: ${oweSum.toLocaleString('en-US', {minimumFractionDigits:2})} | لنا: ${creditSum.toLocaleString('en-US', {minimumFractionDigits:2})}`;
+}
+
+function renderCharts() {
+  const creditors = [...state.vendors]
+    .filter(v => v.balance > 0.01)
+    .sort((a, b) => b.balance - a.balance)
+    .slice(0, 7);
+
+  const maxBal = creditors.length ? creditors[0].balance : 1;
+  const credContainer = document.getElementById('topCreditorsChart');
+  if (!creditors.length) {
+    credContainer.innerHTML = '<p style="color:var(--muted); font-size:13px;">لا توجد أرصدة مستحقة حالياً.</p>';
+  } else {
+    credContainer.innerHTML = creditors.map(v => {
+      const pct = Math.max(4, Math.round((v.balance / maxBal) * 100));
+      return `
+        <div class="bar-row">
+          <div class="bar-label">
+            <span title="${v.name}">${v.name}</span>
+            <span class="num" style="color:#1e3a8a;">${formatMoney(v.balance)}</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  let overdue = 0, current30 = 0, upcoming = 0;
+  state.vendors.filter(v => v.balance > 0.01).forEach(v => {
+    if (!v.dueDate || v.dueDate < '2026-12-01') overdue += v.balance;
+    else if (v.dueDate <= '2026-12-31') current30 += v.balance;
+    else upcoming += v.balance;
+  });
+  const totalAging = Math.max(1, overdue + current30 + upcoming);
+  const pOver = Math.round((overdue / totalAging) * 100);
+  const pCurr = Math.round((current30 / totalAging) * 100);
+  const pUpc = Math.max(0, 100 - pOver - pCurr);
+
+  document.getElementById('agingChartContainer').innerHTML = `
+    <div style="display:flex; height:22px; border-radius:999px; overflow:hidden; background:#e2e8f0; margin-bottom:18px;">
+      <div style="width:${pOver}%; background:#dc2626;" title="متأخر السداد"></div>
+      <div style="width:${pCurr}%; background:#f59e0b;" title="مستحق خلال 30 يوم"></div>
+      <div style="width:${pUpc}%; background:#2563eb;" title="مجدول لاحقاً"></div>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; text-align:center;">
+      <div style="background:#fef2f2; padding:12px 8px; border-radius:12px;">
+        <div style="font-size:12px; color:#991b1b; font-weight:700;">متأخر / حالٍ (${pOver}%)</div>
+        <div class="num" style="font-size:14px; color:#b91c1c; text-align:center; margin-top:4px;">${formatMoney(overdue)}</div>
+      </div>
+      <div style="background:#fffbeb; padding:12px 8px; border-radius:12px;">
+        <div style="font-size:12px; color:#92400e; font-weight:700;">خلال 30 يوم (${pCurr}%)</div>
+        <div class="num" style="font-size:14px; color:#b45309; text-align:center; margin-top:4px;">${formatMoney(current30)}</div>
+      </div>
+      <div style="background:#eff6ff; padding:12px 8px; border-radius:12px;">
+        <div style="font-size:12px; color:#1e40af; font-weight:700;">مجدول 2027 (${pUpc}%)</div>
+        <div class="num" style="font-size:14px; color:#1d4ed8; text-align:center; margin-top:4px;">${formatMoney(upcoming)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAlertsTable() {
+  const tbody = document.getElementById('alertsTableBody');
+  const dueVendors = state.vendors.filter(v => round2(v.balance) > 0.01).sort((a, b) => b.balance - a.balance);
+  if (!dueVendors.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#16a34a; font-weight:700; padding:18px;">تم سداد جميع المستحقات بالكامل — لا توجد تنبيهات نشطة.</td></tr>';
+    return;
+  }
+  const isEditor = state.role === 'editor';
+  tbody.innerHTML = dueVendors.map(v => `
+    <tr>
+      <td style="font-weight:700;">${v.name}</td>
+      <td class="num" style="color:#dc2626;">${formatMoney(v.balance)}</td>
+      <td>${v.dueDate || 'غير محدد'}</td>
+      <td>${v.note || '-'}</td>
+      <td class="${isEditor ? '' : 'hidden'}">
+        <button class="btn btn-success btn-sm" onclick="openPaymentModal('${v.name.replace(/'/g, "\'")}', ${round2(v.balance)})">سداد</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderVendorsTable() {
+  const q = (document.getElementById('vendorSearch').value || '').trim().toLowerCase();
+  const filter = document.getElementById('vendorFilter').value;
+  const tbody = document.getElementById('vendorsTableBody');
+
+  const filtered = state.vendors.filter(v => {
+    if (q && !v.name.toLowerCase().includes(q)) return false;
+    const bal = round2(v.balance);
+    if (filter === 'owe') return bal > 0.01;
+    if (filter === 'credit') return bal < -0.01;
+    if (filter === 'zero') return Math.abs(bal) <= 0.01;
+    return true;
+  });
+
+  tbody.innerHTML = filtered.map(v => {
+    const bal = round2(v.balance);
+    let badge = `<span class="badge badge-neutral">${formatMoney(0)}</span>`;
+    if (bal > 0.01) badge = `<span class="badge badge-danger">${formatMoney(bal)}</span>`;
+    else if (bal < -0.01) badge = `<span class="badge badge-success">${formatMoney(bal)}</span>`;
+
+    return `
+      <tr>
+        <td style="font-weight:700;">${v.name}</td>
+        <td class="num">${formatMoney(v.paid)}</td>
+        <td class="num">${formatMoney(v.bill)}</td>
+        <td>${badge}</td>
+        <td>${v.dueDate || '-'}</td>
+        <td>${v.note || '-'}</td>
+        <td><button class="btn btn-outline btn-sm" onclick="openStatementModal('${v.name.replace(/'/g, "\'")}')">كشف حساب</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function updateSalesMifBanner() {
+  const banner = document.getElementById('salesMifDynamicAlert');
+  const bill = state.bills.find(b => b.number === 'BILL/2025/12/0012');
+  if (!bill || bill.status === 'Paid' || round2(bill.total - bill.paid) <= 0.01) {
+    banner.classList.add('hidden');
+  } else {
+    const rem = round2(bill.total - bill.paid);
+    banner.classList.remove('hidden');
+    banner.innerHTML = `<strong>تنبيه حالة المورد (سيلس ميف تير بلس للاجهزه الكمبيوتر ومستلزمات):</strong> هذا المورد بدون استحقاق مجدول حالياً ضمن جدول الاستحقاقات المعتمدة، وتظهر فاتورته <b>${bill.number}</b> بمبلغ متبقي <b>${formatMoney(rem)}</b> بحالة <b>${bill.status}</b>.`;
+  }
+}
+
+function renderBillsTable() {
+  const q = (document.getElementById('billSearch').value || '').trim().toLowerCase();
+  const st = document.getElementById('billStatusFilter').value;
+  const tbody = document.getElementById('billsTableBody');
+  const isEditor = state.role === 'editor';
+
+  const filtered = state.bills.filter(b => {
+    if (st !== 'all' && b.status !== st) return false;
+    if (q && !(b.number.toLowerCase().includes(q) || b.vendor.toLowerCase().includes(q) || (b.po || '').toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  tbody.innerHTML = filtered.map((b, idx) => {
+    const rem = round2(b.total - b.paid);
+    const stClass = b.status === 'Paid' ? 'badge-success' : (b.status === 'Partially Paid' ? 'badge-warning' : 'badge-danger');
+    return `
+      <tr>
+        <td style="font-weight:700;">${b.number}</td>
+        <td>${b.po || '-'}</td>
+        <td>${b.vendor}</td>
+        <td>${b.date || '-'}</td>
+        <td class="num">${formatMoney(b.total)}</td>
+        <td class="num">${formatMoney(b.paid)}</td>
+        <td class="num" style="color:${rem > 0 ? '#dc2626' : '#16a34a'};">${formatMoney(rem)}</td>
+        <td>${b.dueDate || 'بدون استحقاق'}</td>
+        <td><span class="badge ${stClass}">${b.status}</span></td>
+        <td class="${isEditor ? '' : 'hidden'}">
+          ${rem > 0.01 ? `<button class="btn btn-success btn-sm" onclick="paySpecificBill('${b.number}')">سداد</button>` : '<span style="color:#16a34a;font-weight:700;">✓</span>'}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderPaymentsTable() {
+  const tbody = document.getElementById('paymentsTableBody');
+  tbody.innerHTML = state.payments.map(p => `
+    <tr>
+      <td>${p.date}</td>
+      <td><span class="badge badge-neutral">${p.type}</span></td>
+      <td style="font-weight:700;">${p.ref}</td>
+      <td>${p.vendor}</td>
+      <td class="num" style="color:#16a34a;">${formatMoney(p.amount)}</td>
+      <td>${p.status}</td>
+    </tr>
+  `).join('');
+}
+
+function openModal(html) {
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalBackdrop').classList.remove('hidden');
+}
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.add('hidden');
+}
+
+function openPaymentModal(vendorName = '', amount = '') {
+  const options = state.vendors.map(v => `<option value="${v.name}" ${v.name === vendorName ? 'selected' : ''}>${v.name} (${formatMoney(v.balance)})</option>`).join('');
+  openModal(`
+    <div class="modal-header">
+      <h3>تسجيل سند صرف / سداد مورد</h3>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <form onsubmit="submitPayment(event)">
+      <div class="form-group">
+        <label>المورد</label>
+        <select id="payVendor" class="form-control" required>${options}</select>
+      </div>
+      <div class="form-group">
+        <label>المبلغ المسدد (ج.م)</label>
+        <input type="number" step="0.01" id="payAmount" class="form-control" value="${amount}" required>
+      </div>
+      <div class="form-group">
+        <label>طريقة السداد</label>
+        <select id="payType" class="form-control">
+          <option value="Bank Transfer">تحويل بنكي (Bank Transfer)</option>
+          <option value="Cash">نقدي (Cash)</option>
+          <option value="Cheques">شيك (Cheques)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>رقم المرجع / الشيك</label>
+        <input type="text" id="payRef" class="form-control" value="PAY-${Date.now().toString().slice(-5)}" required>
+      </div>
+      <button type="submit" class="btn btn-success" style="width:100%;">اعتماد السداد وتحديث الرصيد</button>
+    </form>
+  `);
+}
+
+function submitPayment(e) {
+  e.preventDefault();
+  const vName = document.getElementById('payVendor').value;
+  const amt = round2(parseFloat(document.getElementById('payAmount').value));
+  const type = document.getElementById('payType').value;
+  const ref = document.getElementById('payRef').value;
+  if (!amt || amt <= 0) return;
+
+  const v = state.vendors.find(x => x.name === vName);
+  if (v) {
+    v.paid = round2(v.paid + amt);
+    v.balance = round2(v.balance - amt);
+    if (Math.abs(v.balance) <= 0.01) {
+      v.balance = 0;
+      v.dueDate = '';
+      v.note = 'تم السداد بالكامل';
+    }
+  }
+
+  let remainingPay = amt;
+  state.bills.filter(b => b.vendor === vName && b.status !== 'Paid').forEach(b => {
+    if (remainingPay <= 0) return;
+    const dueOnBill = round2(b.total - b.paid);
+    const apply = Math.min(dueOnBill, remainingPay);
+    b.paid = round2(b.paid + apply);
+    remainingPay = round2(remainingPay - apply);
+    b.status = round2(b.total - b.paid) <= 0.01 ? 'Paid' : 'Partially Paid';
+  });
+
+  state.payments.unshift({
+    date: new Date().toISOString().slice(0, 10),
+    type,
+    ref,
+    vendor: vName,
+    amount: amt,
+    status: 'تم السداد'
+  });
+
+  saveState();
+  renderAll();
+  closeModal();
+  showToast('تم تسجيل السداد وتحديث الأرصدة والتنبيهات بنجاح');
+}
+
+function paySpecificBill(billNumber) {
+  const b = state.bills.find(x => x.number === billNumber);
+  if (!b) return;
+  const rem = round2(b.total - b.paid);
+  openPaymentModal(b.vendor, rem);
+}
+
+function openBillModal() {
+  const options = state.vendors.map(v => `<option value="${v.name}">${v.name}</option>`).join('');
+  openModal(`
+    <div class="modal-header">
+      <h3>تسجيل فاتورة مورد جديدة</h3>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <form onsubmit="submitNewBill(event)">
+      <div class="form-group">
+        <label>المورد</label>
+        <select id="newBillVendor" class="form-control" required>${options}</select>
+      </div>
+      <div class="form-group">
+        <label>رقم الفاتورة</label>
+        <input type="text" id="newBillNum" class="form-control" value="BILL/2026/12/${Math.floor(100+Math.random()*899)}" required>
+      </div>
+      <div class="form-group">
+        <label>أمر الشراء (PO)</label>
+        <input type="text" id="newBillPo" class="form-control" placeholder="P00400">
+      </div>
+      <div class="form-group">
+        <label>المبلغ الأساسي قبل الضريبة</label>
+        <input type="number" step="0.01" id="newBillBase" class="form-control" oninput="calcBillTax()" required>
+      </div>
+      <div class="form-group">
+        <label>الضريبة (14% ق.م - 2% خصم = صافي +12%)</label>
+        <select id="newBillTaxMode" class="form-control" onchange="calcBillTax()">
+          <option value="1.12">شامل 14% ض.ق.م وخصم 2% (× 1.12)</option>
+          <option value="1.14">ضريبة قيمة مضافة 14% فقط (× 1.14)</option>
+          <option value="1">بدون ضريبة (× 1.00)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>الإجمالي النهائي للفاتورة</label>
+        <input type="number" step="0.01" id="newBillTotal" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label>تاريخ الاستحقاق</label>
+        <input type="date" id="newBillDue" class="form-control">
+      </div>
+      <button type="submit" class="btn btn-primary">حفظ الفاتورة وترحيلها</button>
+    </form>
+  `);
+}
+
+function calcBillTax() {
+  const base = parseFloat(document.getElementById('newBillBase').value) || 0;
+  const mult = parseFloat(document.getElementById('newBillTaxMode').value) || 1;
+  document.getElementById('newBillTotal').value = round2(base * mult);
+}
+
+function submitNewBill(e) {
+  e.preventDefault();
+  const vendor = document.getElementById('newBillVendor').value;
+  const number = document.getElementById('newBillNum').value.trim();
+  const po = document.getElementById('newBillPo').value.trim();
+  const total = round2(parseFloat(document.getElementById('newBillTotal').value));
+  const dueDate = document.getElementById('newBillDue').value;
+  if (!total || total <= 0) return;
+
+  state.bills.unshift({
+    number, po, vendor,
+    date: new Date().toISOString().slice(0, 10),
+    total, paid: 0, dueDate, status: 'Not Paid'
+  });
+
+  const v = state.vendors.find(x => x.name === vendor);
+  if (v) {
+    v.bill = round2(v.bill + total);
+    v.balance = round2(v.balance + total);
+    if (dueDate) v.dueDate = dueDate;
+  }
+
+  saveState();
+  renderAll();
+  closeModal();
+  showToast('تمت إضافة الفاتورة وتحديث رصيد المورد');
+}
+
+function openVendorModal() {
+  openModal(`
+    <div class="modal-header">
+      <h3>إضافة مورد جديد</h3>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <form onsubmit="submitNewVendor(event)">
+      <div class="form-group">
+        <label>اسم المورد</label>
+        <input type="text" id="newVendName" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label>الرصيد الافتتاحي (موجب = مستحق له / سالب = لنا)</label>
+        <input type="number" step="0.01" id="newVendBal" class="form-control" value="0">
+      </div>
+      <div class="form-group">
+        <label>تاريخ الاستحقاق (اختياري)</label>
+        <input type="date" id="newVendDue" class="form-control">
+      </div>
+      <div class="form-group">
+        <label>ملاحظات</label>
+        <input type="text" id="newVendNote" class="form-control">
+      </div>
+      <button type="submit" class="btn btn-primary">إضافة المورد</button>
+    </form>
+  `);
+}
+
+function submitNewVendor(e) {
+  e.preventDefault();
+  const name = document.getElementById('newVendName').value.trim();
+  const bal = round2(parseFloat(document.getElementById('newVendBal').value) || 0);
+  const dueDate = document.getElementById('newVendDue').value;
+  const note = document.getElementById('newVendNote').value.trim();
+  if (!name) return;
+
+  state.vendors.unshift({
+    name,
+    paid: bal < 0 ? Math.abs(bal) : 0,
+    bill: bal > 0 ? bal : 0,
+    balance: bal,
+    dueDate,
+    note
+  });
+  saveState();
+  renderAll();
+  closeModal();
+  showToast('تم إضافة المورد بنجاح');
+}
+
+function openStatementModal(vendorName) {
+  const v = state.vendors.find(x => x.name === vendorName);
+  if (!v) return;
+  const vBills = state.bills.filter(b => b.vendor === vendorName);
+  const vPays = state.payments.filter(p => p.vendor === vendorName);
+
+  openModal(`
+    <div class="modal-header">
+      <h3>كشف حساب مورد</h3>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <div style="background:#f8fafc; padding:14px; border-radius:12px; margin-bottom:14px;">
+      <div style="font-weight:800; font-size:15px; margin-bottom:6px;">${v.name}</div>
+      <div style="display:flex; justify-content:space-between; font-size:13px;">
+        <span>إجمالي الفواتير: <b>${formatMoney(v.bill)}</b></span>
+        <span>المدفوعات: <b>${formatMoney(v.paid)}</b></span>
+        <span>الصافي: <b style="color:${v.balance>0?'#dc2626':'#16a34a'}">${formatMoney(v.balance)}</b></span>
+      </div>
+    </div>
+    <h4 style="font-size:14px; margin-bottom:8px;">الفواتير المرتبطة (${vBills.length})</h4>
+    <div class="table-wrap" style="margin-bottom:14px;">
+      <table>
+        <thead><tr><th>الفاتورة</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+        <tbody>
+          ${vBills.length ? vBills.map(b => `<tr><td>${b.number}</td><td class="num">${formatMoney(b.total)}</td><td class="num">${formatMoney(b.total - b.paid)}</td><td>${b.status}</td></tr>`).join('') : '<tr><td colspan="4">لا توجد فواتير تفصيلية مسجلة</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+    <h4 style="font-size:14px; margin-bottom:8px;">المدفوعات المسجلة (${vPays.length})</h4>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>التاريخ</th><th>المرجع</th><th>المبلغ</th></tr></thead>
+        <tbody>
+          ${vPays.length ? vPays.map(p => `<tr><td>${p.date}</td><td>${p.ref}</td><td class="num">${formatMoney(p.amount)}</td></tr>`).join('') : '<tr><td colspan="3">لا توجد مدفوعات تفصيلية مسجلة</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `);
+}
+
+function handleSheetUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      let rows = [];
+      if (file.name.toLowerCase().endsWith('.json')) {
+        rows = JSON.parse(evt.target.result);
+      } else {
+        const wb = XLSX.read(evt.target.result, { type: 'binary' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      }
+      const mapped = rows.map((r, i) => {
+        const number = r['BILL NUMBER'] || r['Bill Number'] || r['رقم الفاتورة'] || `IMP-${Date.now().toString().slice(-4)}-${i+1}`;
+        const po = r['po'] || r['PO'] || r['أمر الشراء'] || '';
+        const vendor = (r['Vendor'] || r['Vendor Name'] || r['المورد'] || 'مورد مستورد').toString().trim();
+        const rawTotal = r['Total'] || r['Vendor Bill'] || r['الإجمالي'] || r['amount'] || 0;
+        const total = round2(parseFloat(String(rawTotal).replace(/,/g, '')) || 0);
+        const dueDate = (r['Due Date'] || r['DUE DATE'] || r['تاريخ الاستحقاق'] || '').toString();
+        const status = r['Status In Payment'] || r['Status'] || 'Not Paid';
+        return { number, po, vendor, date: new Date().toISOString().slice(0,10), total, paid: status === 'Paid' ? total : 0, dueDate, status };
+      }).filter(x => x.total > 0 && x.vendor);
+
+      if (!mapped.length) {
+        showToast('لم يتم العثور على صفوف صالحة في الملف');
+        return;
+      }
+      state.pendingImport = mapped;
+      document.getElementById('importSummaryText').textContent = `تمت قراءة ${mapped.length} فاتورة بإجمالي ${formatMoney(mapped.reduce((s,x)=>s+x.total,0))}`;
+      document.getElementById('importPreviewBody').innerHTML = mapped.slice(0, 15).map(m => `
+        <tr><td>${m.number}</td><td>${m.vendor}</td><td>${m.po}</td><td class="num">${formatMoney(m.total)}</td><td>${m.dueDate||'-'}</td><td>${m.status}</td></tr>
+      `).join('');
+      document.getElementById('importPreviewBox').classList.remove('hidden');
+    } catch (err) {
+      showToast('حدث خطأ أثناء قراءة الملف');
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function confirmImportBills() {
+  if (!state.pendingImport.length) return;
+  state.pendingImport.forEach(item => {
+    state.bills.unshift(item);
+    let v = state.vendors.find(x => x.name === item.vendor);
+    if (!v) {
+      v = { name: item.vendor, paid: 0, bill: 0, balance: 0, dueDate: item.dueDate, note: 'مستورد من شيت' };
+      state.vendors.unshift(v);
+    }
+    v.bill = round2(v.bill + item.total);
+    if (item.status !== 'Paid') {
+      v.balance = round2(v.balance + item.total);
+      if (item.dueDate) v.dueDate = item.dueDate;
+    } else {
+      v.paid = round2(v.paid + item.total);
+    }
+  });
+  const count = state.pendingImport.length;
+  cancelImport();
+  saveState();
+  renderAll();
+  showToast(`تم ترحيل ${count} فاتورة وتحديث أرصدة الموردين بنجاح`);
+}
+
+function cancelImport() {
+  state.pendingImport = [];
+  document.getElementById('importPreviewBox').classList.add('hidden');
+  document.getElementById('sheetFileInput').value = '';
+}
+
+function downloadTemplateCSV() {
+  const csv = '﻿BILL NUMBER,po,Vendor,Total,Due Date,Status In Payment
+BILL/2026/12/0101,P00501,قنوات للتجاره والتوزيع,45000.00,2026-12-25,Not Paid
+';
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Vendor_Bills_Import_Template.csv';
+  a.click();
+}
+
+function exportCSV() {
+  const header = 'Vendor Name,Payment (in),Vendor Bill,Vendor Balance,Due Date,Notes
+';
+  const rows = state.vendors.map(v => `"${v.name}",${v.paid},${v.bill},${v.balance},"${v.dueDate||''}","${v.note||''}"`).join('
+');
+  const blob = new Blob(['﻿' + header + rows], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Vendor_Balances_Export.csv';
+  a.click();
+  showToast('تم تصدير ملف الأرصدة بنجاح');
+}
+
+function saveSecuritySettings() {
+  const u = document.getElementById('secUsername').value.trim();
+  const em = document.getElementById('secEmail').value.trim();
+  const pw = document.getElementById('secPassword').value;
+  if (!u || !pw) return showToast('يرجى إدخال اسم المستخدم وكلمة المرور');
+  state.auth.username = u;
+  state.auth.email = em;
+  state.auth.password = pw;
+  saveState();
+  document.getElementById('roleBadge').textContent = `محرر معتمد: ${state.auth.username}`;
+  showToast('تم حفظ بيانات حساب المحرر بنجاح');
+}
+
+function toggleLockdown(checked) {
+  state.auth.lockdown = checked;
+  saveState();
+  showToast(checked ? 'تم تفعيل القفل الصارم ومنع دخول الآخرين' : 'تم السماح بدخول المشاهدين للقراءة فقط');
+}
+
+function resetAllData() {
+  if (!confirm('هل تريد استعادة البيانات الأصلية من شيت Vendor Bill؟')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state.vendors = JSON.parse(JSON.stringify(INITIAL_VENDORS));
+  state.bills = JSON.parse(JSON.stringify(INITIAL_BILLS));
+  state.payments = JSON.parse(JSON.stringify(INITIAL_PAYMENTS));
+  renderAll();
+  showToast('تمت استعادة البيانات الأصلية');
+}
+
+function openInstallModal() {
+  openModal(`
+    <div class="modal-header">
+      <h3>تثبيت التطبيق على الموبايل أو الكمبيوتر</h3>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <div style="font-size:13px; line-height:1.8; color:#334155;">
+      <p style="margin-bottom:10px;">لتثبيت النظام كتطبيق مستقل بأيقونة على شاشتك الرئيسية:</p>
+      <div style="background:#f8fafc; padding:12px; border-radius:10px; margin-bottom:10px;">
+        <strong>1. الأندرويد (Chrome):</strong><br>
+        اضغط على القائمة <b>⋮</b> أعلى المتصفح ثم اختر <b>"الإضافة إلى الشاشة الرئيسية"</b> أو <b>"تثبيت التطبيق"</b>.
+      </div>
+      <div style="background:#f8fafc; padding:12px; border-radius:10px; margin-bottom:10px;">
+        <strong>2. الآيفون (Safari):</strong><br>
+        اضغط على زر المشاركة <b>Share</b> بالأسفل ثم اختر <b>"إضافة إلى الشاشة الرئيسية"</b>.
+      </div>
+      <div style="background:#f8fafc; padding:12px; border-radius:10px;">
+        <strong>3. الكمبيوتر (Chrome / Edge):</strong><br>
+        اضغط على أيقونة التثبيت الموجودة في شريط العنوان بالأعلى.
+      </div>
+    </div>
+  `);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', loadState);
+} else {
+  loadState();
+}
+</script>
+</body>
+</html>
