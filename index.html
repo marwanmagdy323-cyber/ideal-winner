@@ -241,6 +241,7 @@
       <span>حسابات الموردين</span>
     </div>
     <div class="topbar-actions">
+      <span id="syncBadge" class="role-pill" style="background:rgba(37,99,235,0.25); color:#93c5fd; border:1px solid rgba(147,197,253,0.4);">☁️ جاري المزامنة...</span>
       <span id="roleBadge" class="role-pill role-editor">محرر معتمد: Marwan</span>
       <button class="btn btn-outline btn-sm" onclick="openInstallModal()">📲 تثبيت التطبيق</button>
       <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 تصدير CSV</button>
@@ -615,36 +616,145 @@ let state = {
   pendingImport: []
 };
 
-function loadState() {
+const FIREBASE_DB_URL = 'https://finledger-ap-default-rtdb.europe-west1.firebasedatabase.app';
+const CLOUD_STATE_ENDPOINT = FIREBASE_DB_URL + '/finledger_state.json';
+
+function setSyncStatus(status, text) {
+  const el = document.getElementById('syncBadge');
+  if (!el) return;
+  el.textContent = text;
+  if (status === 'ok') {
+    el.style.background = 'rgba(22,163,74,0.22)';
+    el.style.color = '#86efac';
+    el.style.borderColor = 'rgba(134,239,172,0.4)';
+  } else if (status === 'syncing') {
+    el.style.background = 'rgba(37,99,235,0.25)';
+    el.style.color = '#93c5fd';
+    el.style.borderColor = 'rgba(147,197,253,0.4)';
+  } else {
+    el.style.background = 'rgba(220,38,38,0.25)';
+    el.style.color = '#fca5a5';
+    el.style.borderColor = 'rgba(252,165,165,0.4)';
+  }
+}
+
+function applyParsedState(parsed) {
+  let migrated = false;
+  if (!parsed || typeof parsed !== 'object') return false;
+  if (parsed.auth) {
+    state.auth = {
+      ...DEFAULT_AUTH,
+      ...parsed.auth,
+      username: parsed.auth.username || DEFAULT_AUTH.username,
+      password: parsed.auth.password || DEFAULT_AUTH.password
+    };
+  }
+  if (parsed.viewerEnabledV2) state.viewerEnabledV2 = true;
+  if (Array.isArray(parsed.vendors)) state.vendors = parsed.vendors;
+  if (Array.isArray(parsed.bills)) state.bills = parsed.bills;
+  if (!parsed.tPaidFix) { state.bills.forEach(markTPaid); migrated = true; }
+  if (!parsed.vFix) { fixVendorBalances(state.vendors); migrated = true; }
+  if (Array.isArray(parsed.payments)) state.payments = parsed.payments;
+  return migrated;
+}
+
+async function syncFromCloud(silent = false) {
+  if (!silent) setSyncStatus('syncing', '☁️ جاري التحديث...');
+  try {
+    const res = await fetch(CLOUD_STATE_ENDPOINT + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const cloudData = await res.json();
+    if (cloudData && typeof cloudData === 'object') {
+      const prevLock = state.auth.lockdown;
+      applyParsedState(cloudData);
+      state.tPaidFix = true;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          auth: state.auth,
+          vendors: state.vendors,
+          bills: state.bills,
+          payments: state.payments,
+          tPaidFix: true,
+          vFix: true,
+          viewerEnabledV2: true
+        }));
+      } catch (e) {}
+      updateLockUI();
+      if (state.role === 'viewer' && state.auth.lockdown) {
+        logout();
+        showToast('تم قفل وضع المشاهدة من قبل المسؤول');
+        return;
+      }
+      if (state.role) {
+        renderAll();
+        const lockEl = document.getElementById('lockdownToggle');
+        if (lockEl) lockEl.checked = !!state.auth.lockdown;
+      }
+      setSyncStatus('ok', '☁️ متصل بالسحابة');
+    } else {
+      // قاعدة البيانات فارغة أول مرة: نرفع البيانات الحالية إذا كان المستخدم محرراً أو نهيئها
+      setSyncStatus('ok', '☁️ متصل (بيانات مبدئية)');
+      await pushToCloud(true);
+    }
+  } catch (err) {
+    setSyncStatus('err', '⚠️ وضع محلي (تعذر الاتصال)');
+  }
+}
+
+async function pushToCloud(isInitialSeed = false) {
+  if (!isInitialSeed && state.role !== 'editor') return;
+  setSyncStatus('syncing', '☁️ جاري الحفظ سحابياً...');
+  const payload = {
+    auth: state.auth,
+    vendors: state.vendors,
+    bills: state.bills,
+    payments: state.payments,
+    tPaidFix: true,
+    vFix: true,
+    viewerEnabledV2: true,
+    updatedAt: new Date().toISOString()
+  };
+  try {
+    const res = await fetch(CLOUD_STATE_ENDPOINT, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    setSyncStatus('ok', '☁️ محفوظ على السحابة');
+  } catch (err) {
+    setSyncStatus('err', '⚠️ فشل الحفظ السحابي');
+    showToast('تعذر المزامنة مع Firebase — تحقق من اتصال الإنترنت أو قواعد Rules');
+  }
+}
+
+async function loadState() {
   let migrated = false;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed.auth) {
-        state.auth = {
-          ...DEFAULT_AUTH,
-          ...parsed.auth,
-          username: parsed.auth.username || DEFAULT_AUTH.username,
-          password: parsed.auth.password || DEFAULT_AUTH.password
-        };
-      }
-      if (parsed.viewerEnabledV2) state.viewerEnabledV2 = true;
-      if (Array.isArray(parsed.vendors)) state.vendors = parsed.vendors;
-      if (Array.isArray(parsed.bills)) state.bills = parsed.bills;
-      if (!parsed.tPaidFix) { state.bills.forEach(markTPaid); migrated = true; }
-      if (!parsed.vFix) { fixVendorBalances(state.vendors); migrated = true; }
-      if (Array.isArray(parsed.payments)) state.payments = parsed.payments;
+      migrated = applyParsedState(JSON.parse(saved));
     }
   } catch (e) {}
   state.tPaidFix = true;
-  if (migrated) saveState();
   if (!state.viewerEnabledV2) {
     state.auth.lockdown = false;
     state.viewerEnabledV2 = true;
-    saveState();
+    migrated = true;
   }
   updateLockUI();
+  await syncFromCloud(false);
+  if (migrated && state.role === 'editor') {
+    saveState();
+  }
+  // تحديث تلقائي للمشاهدين كل 20 ثانية لرؤية أحدث التعديلات فوراً
+  if (!window._cloudPollTimer) {
+    window._cloudPollTimer = setInterval(() => {
+      if (state.role === 'viewer' || !state.role) {
+        syncFromCloud(true);
+      }
+    }, 20000);
+  }
 }
 
 function saveState() {
@@ -659,6 +769,9 @@ function saveState() {
       viewerEnabledV2: true
     }));
   } catch (e) {}
+  if (state.role === 'editor') {
+    pushToCloud(false);
+  }
 }
 
 // تشغيل الفورم بدون الاعتماد على submit الأصلي (بعض المتصفحات/النوافذ المدمجة تمنعه)
@@ -713,7 +826,8 @@ function updateLockUI() {
   }
 }
 
-function quickViewerLogin() {
+async function quickViewerLogin() {
+  await syncFromCloud(true);
   if (state.auth.lockdown) {
     showToast('وضع المشاهدة مغلق حالياً من إعدادات الأمان');
     return;
